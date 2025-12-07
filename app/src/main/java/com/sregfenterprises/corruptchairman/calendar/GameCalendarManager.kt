@@ -4,14 +4,19 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
+import java.time.DayOfWeek
 
 class GameCalendarManager(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("game_calendar", Context.MODE_PRIVATE)
     private val KEY_WEEK = "current_week"
-    private val KEY_DATE = "current_date" // ISO-8601 string (e.g., "2025-09-06")
+    private val KEY_DATE = "current_date"
 
-    // Reactive state for Compose
+    // Season starts on Saturday 2nd August 2025
+    private val SEASON_START_DATE = LocalDate.of(2025, 8, 2)
+    private val FIRST_MATCH_DATE = LocalDate.of(2025, 9, 6) // real season start
+
+    // Reactive state
     private val _currentWeek: MutableStateFlow<Int>
     val currentWeek: StateFlow<Int> get() = _currentWeek
 
@@ -19,43 +24,49 @@ class GameCalendarManager(private val context: Context) {
     val currentDate: StateFlow<LocalDate> get() = _currentDate
 
     init {
-        // Load saved values from SharedPreferences or use defaults
         val savedWeek = prefs.getInt(KEY_WEEK, 1)
-        val savedDateString = prefs.getString(KEY_DATE, null)
-        val savedDate = savedDateString?.let { LocalDate.parse(it) } ?: LocalDate.of(2025, 9, 6)
+        val savedDateStr = prefs.getString(KEY_DATE, null)
+        val savedDate = savedDateStr?.let { LocalDate.parse(it) } ?: SEASON_START_DATE
 
         _currentWeek = MutableStateFlow(savedWeek)
         _currentDate = MutableStateFlow(savedDate)
     }
 
-    /** Initialize season if none exists or force a new season */
-    fun initialize(seasonStartDate: LocalDate = LocalDate.of(2025, 9, 6)) {
+    fun initialize() {
         if (!prefs.contains(KEY_WEEK) || !prefs.contains(KEY_DATE)) {
             _currentWeek.value = 1
-            _currentDate.value = seasonStartDate
-            saveToPrefs()
+            _currentDate.value = SEASON_START_DATE
+            save()
         }
     }
 
     fun getCurrentWeek(): Int = _currentWeek.value
     fun getCurrentDate(): LocalDate = _currentDate.value
 
-    /** Advance week by 1, update date, update reactive state, persist */
-    fun advanceWeek() {
-        _currentWeek.value += 1
-        _currentDate.value = _currentDate.value.plusWeeks(1)
-        saveToPrefs()
+    /**
+     * ✔ Advance 1 day
+     * ✔ If new day is a Saturday → increment week number
+     */
+    fun advanceDay() {
+        val nextDay = _currentDate.value.plusDays(1)
+
+        _currentDate.value = nextDay
+
+        // Week increases ON Saturdays
+        if (nextDay.dayOfWeek == DayOfWeek.SATURDAY) {
+            _currentWeek.value += 1
+        }
+
+        save()
     }
 
-    /** Reset season to a given start date */
-    fun resetSeason(startDate: LocalDate = LocalDate.of(2025, 9, 6)) {
+    fun resetSeason() {
         _currentWeek.value = 1
-        _currentDate.value = startDate
-        saveToPrefs()
+        _currentDate.value = SEASON_START_DATE
+        save()
     }
 
-    /** Persist current state to SharedPreferences */
-    private fun saveToPrefs() {
+    private fun save() {
         prefs.edit()
             .putInt(KEY_WEEK, _currentWeek.value)
             .putString(KEY_DATE, _currentDate.value.toString())

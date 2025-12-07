@@ -15,7 +15,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sregfenterprises.corruptchairman.calendar.GameCalendarManager
 import com.sregfenterprises.corruptchairman.data.ClubRepository
 import com.sregfenterprises.corruptchairman.model.Club
+import com.sregfenterprises.corruptchairman.model.Match
 import com.sregfenterprises.corruptchairman.viewmodel.FixturesViewModel
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -49,11 +51,15 @@ fun FixturesScreen(
 
     val currentWeek = calendar.getCurrentWeek()
 
-    // Formatter matching your FixtureGenerator format "Sat 06.09.2025 16:00"
-    val formatter = DateTimeFormatter.ofPattern("EEE dd.MM.yyyy HH:mm", Locale.ENGLISH)
+    // Formatter for LocalDate → display string
+    val dateFormatter = DateTimeFormatter.ofPattern("EEE dd.MM.yyyy", Locale.ENGLISH)
 
-    // Sort fixtures chronologically by parsing the date/time
-    val sortedFixtures = fixtures.sortedBy { LocalDateTime.parse(it.date, formatter) }
+    // Sort fixtures chronologically by combining LocalDate + matchTime
+    val sortedFixtures = fixtures.sortedBy { match ->
+        // Parse LocalDate + matchTime to LocalDateTime for sorting
+        val timeParts = match.matchTime.split(":")
+        match.date.atTime(timeParts[0].toInt(), timeParts[1].toInt())
+    }
 
     Column(
         modifier = Modifier
@@ -92,8 +98,9 @@ fun FixturesScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
+                            // Display LocalDate + matchTime properly
                             Text(
-                                text = "${match.date} — ${match.homeClubName} vs ${match.awayClubName}",
+                                text = "${match.date.format(dateFormatter)} ${match.matchTime} — ${match.homeClubName} vs ${match.awayClubName}",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }

@@ -50,11 +50,13 @@ fun MainScreen(
         }
     )
 
+    // Load fixtures at first composition
     LaunchedEffect(myClub) {
         fixturesViewModel.loadFixtures(myClub)
     }
 
     NavHost(navController = navController, startDestination = "mainHome") {
+
         composable("mainHome") {
             MainHomeContent(
                 modifier = modifier,
@@ -137,42 +139,51 @@ private fun MainHomeContent(
         Spacer(Modifier.height(16.dp))
         Text(text = currentClub.name, style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
+
         Box(
             modifier = Modifier
                 .size(100.dp)
                 .background(Color(android.graphics.Color.parseColor(currentClub.kitColor)))
         )
+
         Spacer(Modifier.height(24.dp))
+
         Button(
             onClick = onChairmanActivities,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
         ) { Text("Chairman Activities") }
+
         Button(
             onClick = onClubActivities,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
         ) { Text("Club Activities") }
+
         Spacer(Modifier.height(24.dp))
 
-        // ✅ Advance week button: handled in UI, not FixturesViewModel
+        // ---------------------------------------------------
+        // ADVANCE DAY (Simulate today’s fixtures if any)
+        // ---------------------------------------------------
         Button(
             onClick = {
-                // 1️⃣ Advance calendar
-                calendar.advanceWeek()
+                // 1️⃣ Get matches scheduled for TODAY and not played
+                val todaysMatches = fixtures.filter {
+                    it.date == currentDate && !it.played
+                }
 
-                // 2️⃣ Determine previous week
-                val previousWeek = calendar.getCurrentWeek() - 1
+                // 2️⃣ Run simulation on today’s matches
+                val simulated = MatchSimulator.simulateMatches(todaysMatches)
 
-                // 3️⃣ Filter matches to simulate
-                val matchesToSimulate = fixtures.filter { it.week == previousWeek && !it.played }
+                // 3️⃣ Save simulation results
+                fixturesViewModel.updateFixturesAfterSimulation(simulated)
 
-                // 4️⃣ Simulate matches externally
-                val simulatedMatches = MatchSimulator.simulateMatches(matchesToSimulate)
-
-                // 5️⃣ Update ViewModel with simulated matches
-                fixturesViewModel.updateFixturesAfterSimulation(simulatedMatches)
+                // 4️⃣ Advance one day
+                calendar.advanceDay()
             },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Advance Week") }
+            modifier = Modifier.fillMaxWidth(),
+            enabled = fixtures.isNotEmpty()
+        ) {
+            Text("Advance Day")
+        }
 
         Spacer(Modifier.height(12.dp))
         Text("Current Date: ${currentDate.format(formatter)}")
